@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cubopolis</title>
+<meta name="claude:search" content="Cubopolis est un petit jeu de construction et de gestion en vue isométrique, en dix niveaux. On place et on empile des cubes (maisons, routes, champs, puits, ateliers, parcs) pour loger et nourrir des habitants. Deux façons de jouer : tout d'un coup, ou tour par tour avec des arrivants à loger, une réserve de nourriture et des fermiers. Il y a aussi un bac à sable. Jeu de puzzle de ville pour enfants.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#cdeaf8,#0f1b2a);--ink:light-dark(#18283a,#eef4fa);--panel:light-dark(#ffffff,#192a3e);--line:light-dark(#d3e2ec,#2b4059);--soft:light-dark(#566879,#a8bacb);--acc:#ffc23a;--acc-ink:#3a2a00;--ok:light-dark(#1f8a4c,#5fd18f);--bad:light-dark(#c0392b,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:2px solid var(--line);background:var(--panel);border-radius:12px;min-height:44px;padding:6px 14px;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+header{padding:16px max(3vw,16px) 8px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+h1{font:800 clamp(34px,5vw,48px)/1.05 'Baloo 2',system-ui,sans-serif;margin:0;letter-spacing:-.01em}
+h2{font:800 clamp(24px,3vw,32px)/1.1 'Baloo 2',system-ui,sans-serif;margin:0 0 12px}
+.home{display:block;color:var(--soft);font-size:15px;text-decoration:none}
+.home:hover,.home:focus-visible{color:var(--ink);text-decoration:underline}
+h3{font:800 20px/1.2 'Baloo 2',system-ui,sans-serif;margin:0}
+#lvls,#modes{display:flex;flex-wrap:wrap;gap:6px}
+#lvls button{padding:3px 10px;line-height:1.1;text-align:center;min-width:52px;font-size:18px}
+#lvls small,#modes small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
+#lvls .on,#modes .on,.pal .on{border-color:var(--acc);background:var(--acc);color:var(--acc-ink)}
+#lvls .on small,#modes .on small{color:var(--acc-ink)}
+.stars{color:#e09a00;letter-spacing:1px}
+.game{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:8px max(3vw,16px) 24px;max-width:1300px;margin:0 auto}
+@media(max-width:860px){.game{grid-template-columns:minmax(0,1fr)}}
+#intro h3{margin-bottom:2px}#intro p{margin:0;max-width:70ch}
+.wrap{position:relative;margin-top:8px}
+canvas{display:block;width:100%;touch-action:manipulation}
+#info{min-height:3em;margin:6px 0 0;font-weight:700}
+#msg{font-weight:800;color:var(--bad);margin:4px 0 0;min-height:1.5em}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border-radius:16px;padding:14px;border:2px solid var(--line)}
+.pal{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pal button{display:flex;align-items:center;gap:8px;text-align:left;padding:6px 10px}
+.sw{width:22px;height:22px;border-radius:5px;flex:none;box-shadow:inset 0 -5px 0 rgba(0,0,0,.25)}
+.pal b{margin-left:auto;font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.stats div{border-radius:12px;padding:6px 4px;color:#fff}
+.stats strong{display:block;font:800 30px/1 'Baloo 2',system-ui,sans-serif}
+.stats span{font-size:13px;font-weight:700}
+ul.obj{list-style:none;padding:0;margin:8px 0 0}
+ul.obj li{display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--line)}
+ul.obj li:first-child{border-top:0}
+ul.obj i{font-style:normal;font-weight:800;width:1.2em;flex:none}
+ul.obj .ok i{color:var(--ok)}ul.obj .no i{color:var(--bad)}
+ul.obj em{margin-left:auto;font-style:normal;color:var(--soft);white-space:nowrap}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.big{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:800}
+#turn p{margin:4px 0}
+.tog{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tog label{display:flex;align-items:center;gap:8px;border:2px solid var(--line);border-radius:12px;padding:6px 12px;min-height:44px;font-weight:700;cursor:pointer}
+.tog input{width:20px;height:20px;accent-color:#e09a00}
+.hearts{color:#e0475a;letter-spacing:2px;font-size:18px}
+#dlg{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,25,40,.35);border-radius:16px}
+#dlg[hidden]{display:none}
+#dlg div{background:var(--panel);border-radius:18px;padding:20px 24px;text-align:center;max-width:min(380px,92%);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+#dlg .stars{font-size:44px;line-height:1.1}
+#dlg p{margin:6px 0 12px}
+#dlg .row{justify-content:center}
+.rules{background:light-dark(#fff,#132235);padding:28px max(3vw,16px) 40px}
+.rules>div{max-width:1240px;margin:0 auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.cards article{border:2px solid var(--line);border-radius:14px;padding:12px}
+.cards h3{display:flex;align-items:center;gap:8px}
+.cards p{margin:6px 0 0}
+.modes2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:16px}
+.modes2 article{background:var(--bg);border-radius:14px;padding:14px}
+.modes2 p,.modes2 ul{margin:6px 0 0}
+.modes2 ul{padding-left:1.2em}
+</style>
+</head>
+<body>
+<header>
+  <div><a class="home" href="https://mkowalsk.github.io/jeux/">← Tous les jeux</a><h1>Cubopolis</h1></div>
+  <nav id="lvls" aria-label="Niveaux"></nav>
+  <div id="modes" role="group" aria-label="Façon de jouer">
+    <button id="m-tout" data-m="tout">Tout d'un coup<small>on construit, puis on valide</small></button>
+    <button id="m-tour" data-m="tour">Tour par tour<small>1 cube par tour, il faut gérer</small></button>
+  </div>
+</header>
+
+<main class="game">
+  <section>
+    <div id="intro"></div>
+    <div class="wrap" id="wrap">
+      <canvas id="cv" aria-label="Plateau de jeu"></canvas>
+      <div id="dlg" hidden></div>
+    </div>
+    <p id="info"></p>
+    <p id="msg"></p>
+  </section>
+  <aside>
+    <div class="card" id="turn" hidden></div>
+    <div class="card">
+      <h3>Tes cubes</h3>
+      <div class="pal" id="pal" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <div class="stats" id="stats"></div>
+      <ul class="obj" id="obj"></ul>
+      <div class="row" id="acts"></div>
+    </div>
+  </aside>
+</main>
+
+<section class="rules">
+  <div>
+    <h2>Les règles</h2>
+    <div class="cards" id="rcards"></div>
+    <div class="modes2">
+      <article><h3>Tout d'un coup</h3><p>Tu poses tous tes cubes comme tu veux, tu peux enlever et recommencer. Quand ta ville te plaît, appuie sur « Valider ». Moins tu utilises de cubes, plus tu gagnes d'étoiles.</p></article>
+      <article><h3>Tour par tour</h3><p>Un cube par tour. À la fin de chaque tour, les champs remplissent la réserve de nourriture et chaque habitant mange 1. Réserve sous zéro : famine, perdu. Les ateliers accumulent des outils : 3 outils s'échangent contre 1 cube en plus. Deux règles en option, cochées au départ :</p>
+        <ul><li><strong>Arrivants</strong> : des habitants arrivent tous les 2 tours. S'ils n'ont pas de maison, ils perdent patience (un cœur par tour). Plus de cœurs : ils repartent, perdu.</li>
+        <li><strong>Fermiers</strong> : il faut 2 habitants logés pour cultiver chaque champ. Un champ sans fermier ne produit rien.</li></ul></article>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const T={
+  route:{nom:'Route',c:'#9aa1aa',h:.2,cube:0,txt:"Relie les bâtiments à la porte du village (le drapeau). Posée sur l'eau, elle devient un pont."},
+  maison:{nom:'Maison',c:'#4a86e8',h:1,cube:1,txt:"Loge 2 habitants si elle touche une route reliée à la porte. 3 maisons empilées font un immeuble : 2 habitants en bonus. Les vieilles maisons (toit marron) étaient déjà là."},
+  champ:{nom:'Champ',c:'#e2b53a',h:.16,cube:0,txt:"Nourrit 3 habitants. S'il touche de l'eau ou un puits, il en nourrit 5."},
+  puits:{nom:'Puits',c:'#b9b0a3',h:.28,cube:0,txt:"Apporte de l'eau aux champs qui le touchent."},
+  atelier:{nom:'Atelier',c:'#cc4b3c',h:1,cube:1,txt:"Fabrique 1 outil s'il touche une route. Bruyant : chaque maison dans la même pile ou juste à côté loge 1 habitant de moins."},
+  parc:{nom:'Parc',c:'#3e9b4f',h:.14,cube:0,txt:"Une pile de maisons qui touche un parc loge 1 habitant de plus, et n'entend plus le bruit des ateliers."}
+};
+const ORDER=['route','maison','champ','puits','atelier','parc'];
+const FIX={m:'maison'};
+const ARR={a0:2,every:2,k:2};
+const LV=[
+  {nom:'Le hameau',intro:"Construis un petit village de 6 habitants, et tout le monde doit manger. Une maison doit toucher une route reliée à la porte (le drapeau), ou la porte elle-même.",
+   map:['.....','.....','P....','.....','.....'],inv:{route:3,maison:4,champ:2},hmax:1,but:{hab:6},defis:[7,5],tours:12,stock:3},
+  {nom:'La rivière',intro:"Une rivière traverse la vallée. Un champ au bord de l'eau nourrit 5 habitants au lieu de 3. Une route posée sur l'eau devient un pont.",
+   map:['..~..','..~..','P.~..','..~..','..~..'],inv:{route:4,maison:5,champ:2},hmax:1,but:{hab:10},defis:[10,9],tours:16,stock:3},
+  {nom:'Les étages',intro:"Peu de place ici ! Tu peux maintenant empiler les maisons, jusqu'à 3 étages. Trois maisons empilées forment un immeuble, qui loge 2 habitants de plus.",
+   map:['P...','....','.#..','....'],inv:{route:2,maison:6,champ:3,puits:1},hmax:3,but:{hab:12},defis:[10,9],tours:18,stock:3},
+  {nom:"L'atelier",intro:"Il faut aussi 2 outils par tour. Les ateliers en fabriquent, mais ils font du bruit : garde-les loin des maisons.",
+   map:['.....','.....','P....','.....','.....'],inv:{route:4,maison:6,champ:2,puits:1,atelier:2},hmax:3,but:{hab:10,outils:2},defis:[12,10],tours:18,stock:4},
+  {nom:'La grande ville',intro:"20 habitants et 3 outils par tour, avec une rivière et des rochers. Utilise tout ce que tu as appris.",
+   map:['P.~...','..~...','..~.#.','..~...','..~#..','..~...'],inv:{route:6,maison:10,champ:4,puits:1,atelier:3},hmax:3,but:{hab:20,outils:3},defis:[22,18],tours:28,stock:4},
+  {nom:'Le vieux village',intro:"De vieilles maisons (toit marron) sont déjà là, mais aucune route ne les relie à la porte. On ne peut pas les enlever… mais on peut construire par-dessus.",
+   map:['m...m','.....','P.#..','.....','m...m'],inv:{route:6,maison:4,champ:3,puits:1},hmax:3,but:{hab:14},defis:[12,10],tours:22,stock:4},
+  {nom:"L'archipel",intro:"Un village sur des îles. La porte est sur une toute petite île : pour loger 20 habitants, il faudra traverser l'eau.",
+   map:['P.~...','.~~...','~~~#..','~~....','~.....','~.....'],inv:{route:5,maison:8,champ:4,puits:1},hmax:3,but:{hab:20},defis:[17,16],tours:28,stock:4},
+  {nom:'Le parc',intro:"Nouveau cube : le parc. Une pile de maisons qui touche un parc loge 1 habitant de plus, et le parc la protège du bruit des ateliers. Ici, la place manque !",
+   map:['P...','....','....','....'],inv:{route:2,maison:5,champ:3,puits:1,atelier:3,parc:2},hmax:3,but:{hab:14,outils:3},defis:[15,14],tours:30,stock:8,arr:{a0:2,every:3,k:2}},
+  {nom:'La montagne',intro:"Des rochers partout et deux portes. Chaque porte n'a qu'une seule case libre à côté : choisis bien ce que tu y mets.",
+   map:['#..#P','.#...','...#.','#....','P..##'],inv:{route:3,maison:8,champ:4,puits:1,atelier:2,parc:1},hmax:3,but:{hab:18,outils:2},defis:[17,15],tours:34,stock:8,arr:{a0:2,every:3,k:2}},
+  {nom:'La capitale',intro:"La plus grande ville : 30 habitants et 4 outils par tour. Deux portes, une rivière, des rochers et tous les cubes.",
+   map:['P..~...','...~...','...~.#.','.#.~...','...~...','...~..#','...~..P'],inv:{route:8,maison:14,champ:6,puits:2,atelier:4,parc:2},hmax:3,but:{hab:30,outils:4},defis:[30,27],tours:36,stock:5}
+];
+const SAND={nom:'Bac à sable',intro:"Construis ce que tu veux, avec autant de cubes que tu veux. Pas d'objectif : invente ta ville.",
+  map:['P.....~.','......~.','......~.','..#...~.','......~~','.......~','...##..~','.......~'],inv:{route:999,maison:999,champ:999,puits:999,atelier:999,parc:999},hmax:3,stock:6};
+
+let best={},RULES={arr:true,ferm:true};
+try{best=JSON.parse(localStorage.getItem('cubopolis-v1')||'{}');RULES={...RULES,...JSON.parse(localStorage.getItem('cubopolis-rules')||'{}')}}catch(e){}
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let S,hist=[],sel='maison',hover=null;
+const lvl=()=>S.li<0?SAND:LV[S.li];
+const sand=()=>S.li<0;
+const arrOn=()=>S.mode==='tour'&&S.rules.arr;
+const plural=(n,w)=>n+' '+w+(Math.abs(n)>1?'s':'');
+
+function load(li,mode){
+  const lv=li<0?SAND:LV[li];
+  S={li,mode,rules:{...RULES},cells:lv.map.map(r=>[...r].map(t=>FIX[t]?{t:'.',s:[FIX[t]],f:1}:{t,s:[],f:0})),inv:{...lv.inv},
+     tour:1,stock:lv.stock||0,outs:0,poses:0,fin:null,stars:0,msg:'',A:(lv.arr||ARR).a0,hearts:3};
+  hist=[];
+  if(!(sel in lv.inv))sel='maison';
+  if(mode==='tour'&&sel==='gomme')sel='maison';
+  layout();ui();
+}
+
+/* ---------- règles ---------- */
+const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+function calc(){
+  const C=S.cells,at=(x,y)=>C[y]&&C[y][x];
+  const con=new Set(),q=[];
+  C.forEach((r,y)=>r.forEach((c,x)=>{if(c.t==='P'){con.add(c);q.push([x,y])}}));
+  while(q.length){const [x,y]=q.pop();for(const [dx,dy] of DIRS){const c=at(x+dx,y+dy);if(c&&!con.has(c)&&c.s[0]==='route'){con.add(c);q.push([x+dx,y+dy])}}}
+  let hab=0,outs=0;const info=new Map(),fields=[];
+  C.forEach((r,y)=>r.forEach((c,x)=>{
+    if(!c.s.length)return;
+    const N=DIRS.map(([dx,dy])=>at(x+dx,y+dy)).filter(Boolean);
+    const k0=c.s[0];
+    if(k0==='champ')fields.push([c,N.some(n=>n.t==='~'||n.s[0]==='puits')]);
+    else if(k0==='route')info.set(c,{route:1,con:con.has(c)});
+    else if(T[k0].cube){
+      const served=N.some(n=>con.has(n)),m=c.s.filter(k=>k==='maison').length,a=c.s.length-m;
+      const park=m>0&&N.some(n=>n.s[0]==='parc');
+      const bruit=m>0&&!park&&(a>0||N.some(n=>n.s.includes('atelier')));
+      let h=0,o=0;
+      if(served){h=m?2*m+(m===3?2:0)-(bruit?m:0)+(park?1:0):0;o=a}
+      hab+=h;outs+=o;info.set(c,{hab:h,out:o,served,bruit,park,m,a});
+    }
+  }));
+  const tour=S.mode==='tour',arr=arrOn();
+  const loges=arr?Math.min(S.A,hab):hab,eat=arr?S.A:hab;
+  let workers=tour&&S.rules.ferm?Math.floor(loges/2):1e9,food=0;
+  fields.sort((p,q2)=>q2[1]-p[1]);
+  for(const [c,w] of fields){const ok=workers-->0,f=w?5:3;info.set(c,{food:ok?f:0,w,idle:!ok});if(ok)food+=f}
+  return {hab,food,outs,info,loges,eat,fields:fields.length};
+}
+function goalOK(r){
+  const b=lvl().but;if(!b)return false;
+  const o=r.outs>=(b.outils||0);
+  if(arrOn())return S.A>=b.hab&&r.hab>=S.A&&r.food>=S.A&&o;
+  return r.hab>=b.hab&&r.food>=r.hab&&o;
+}
+const starsFor=()=>{const d=lvl().defis;return 1+(S.poses<=d[0])+(S.poses<=d[1])};
+
+function why(c,k){
+  if(S.fin)return "La partie est finie : recommence, ou annule le dernier coup.";
+  if(k==='gomme'){
+    if(S.mode==='tour')return "En tour par tour, on ne peut pas enlever : utilise Annuler.";
+    if(!c.s.length)return "Rien à enlever ici.";
+    return c.s.length<=c.f?"Cette vieille maison était déjà là : on ne peut pas l'enlever.":'';
+  }
+  if(!(S.inv[k]>0))return "Tu n'as plus de cube « "+T[k].nom+" ».";
+  if(c.t==='#')return "Un rocher bloque cette case.";
+  if(c.t==='P')return "C'est la porte du village, on ne construit pas dessus.";
+  if(c.t==='~'&&k!=='route')return "Sur l'eau, on ne peut poser qu'une route (un pont).";
+  if(!c.s.length)return '';
+  if(!T[k].cube)return T[k].nom+" : seulement sur une case vide.";
+  const top=c.s[c.s.length-1];
+  if(!T[top].cube)return "On ne peut rien empiler sur "+({route:'une route',champ:'un champ',puits:'un puits',parc:'un parc'})[top]+".";
+  if(c.s.length>=lvl().hmax)return lvl().hmax===1?"Pas encore d'étages dans ce niveau.":"3 étages maximum.";
+  return '';
+}
+const snap=()=>hist.push(JSON.stringify(S));
+
+function act(c){
+  const w=why(c,sel);
+  if(w){S.msg=w;ui();return}
+  snap();S.msg='';
+  if(sel==='gomme'){const k=c.s.pop();S.inv[k]++;S.poses--;}
+  else{c.s.push(sel);S.inv[sel]--;S.poses++;if(S.mode==='tour')endTurn();}
+  ui();
+}
+function lose(t){S.fin='lose';S.why=t}
+function endTurn(){
+  const r=calc(),lv=lvl(),pa=lv.arr||ARR,arr=arrOn();
+  S.stock+=r.food-r.eat;S.outs+=r.outs;
+  const sansAbri=arr?Math.max(0,S.A-r.hab):0;
+  if(S.stock<0){
+    if(sand()){S.stock=0;S.msg="Famine ! Il n'y avait pas assez à manger ce tour-ci.";}
+    else lose("Famine ! "+plural(r.eat,'habitant')+" à nourrir, mais seulement "+r.food+" de nourriture et la réserve est vide.");
+  }
+  if(!S.fin&&sansAbri>0){
+    if(sand())S.msg=(S.msg?S.msg+' ':'')+plural(sansAbri,'arrivant')+" dorment dehors.";
+    else{S.hearts--;if(S.hearts<=0)lose("Les arrivants sans maison ont perdu patience et sont repartis.");else S.msg=plural(sansAbri,'arrivant')+" sans maison : ils perdent patience !";}
+  }
+  if(!S.fin&&!sand()&&goalOK(r))win();
+  if(arr&&!S.fin&&S.tour%pa.every===0){const cap=lv.but?lv.but.hab:1e9;S.A=Math.min(cap,S.A+pa.k)}
+  S.tour++;
+  if(!S.fin&&!sand()&&S.tour>lv.tours)lose("Plus de tours ! L'objectif n'est pas atteint.");
+}
+function win(){
+  S.fin='win';S.stars=starsFor();
+  const key=S.li+'-'+S.mode;
+  if((best[key]||0)<S.stars){best[key]=S.stars;store('cubopolis-v1',best);}
+}
+function valider(){
+  const r=calc(),b=lvl().but;
+  if(goalOK(r)){snap();win();ui();return}
+  const m=[];
+  if(r.hab<b.hab)m.push("il manque "+plural(b.hab-r.hab,'habitant'));
+  if(r.food<r.hab)m.push("il manque "+(r.hab-r.food)+" de nourriture");
+  if(r.outs<(b.outils||0))m.push("il manque "+plural(b.outils-r.outs,'outil'));
+  S.msg="Pas encore : "+m.join(', ')+".";ui();
+}
+function undo(){if(!hist.length)return;S=JSON.parse(hist.pop());S.msg='';layout();ui();}
+
+/* ---------- dessin ---------- */
+const cv=$('cv'),g=cv.getContext('2d');
+let G={tw:60,ch:33,ox:0,oy:0,d:1,w:600,h:400};
+function layout(){
+  if(!S)return;
+  const w=$('wrap').clientWidth||600,H=S.cells.length,W=S.cells[0].length;
+  const tw=Math.min(110,(w-20)/((W+H)/2)),ch=tw*.56;
+  const oy=ch*(lvl().hmax+1.4)+12,h=oy+(W+H)*tw/4+ch*.8+tw*.15+10,d=window.devicePixelRatio||1;
+  cv.style.height=h+'px';cv.width=Math.round(w*d);cv.height=Math.round(h*d);
+  G={tw,ch,ox:w/2-(W-H)*tw/4,oy,w,h,d};
+  draw();
+}
+const P=(x,y,z)=>[G.ox+(x-y)*G.tw/2,G.oy+(x+y)*G.tw/4-z*G.ch];
+function poly(pts,fill,stroke){g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=1;g.stroke()}}
+function shade(hex,f){const n=parseInt(hex.slice(1),16),t=f<0?0:255,p=Math.abs(f),m=v=>Math.round(v+(t-v)*p);return `rgb(${m(n>>16)},${m(n>>8&255)},${m(n&255)})`}
+const ED='rgba(0,0,0,.2)';
+function box(a,b,e,f,z,h,c){
+  const L=(u,v)=>P(a+u*(e-a),f,z+v*h),R=(u,v)=>P(e,f-u*(f-b),z+v*h),Tp=(u,v)=>P(a+u*(e-a),b+v*(f-b),z+h);
+  poly([L(0,1),L(1,1),L(1,0),L(0,0)],shade(c,-.06),ED);
+  poly([R(0,1),R(1,1),R(1,0),R(0,0)],shade(c,-.3),ED);
+  poly([Tp(0,0),Tp(1,0),Tp(1,1),Tp(0,1)],shade(c,.16),ED);
+  return {L,R,T:Tp};
+}
+const cube=(x,y,z,h,c,i)=>box(x+i,y+i,x+1-i,y+1-i,z,h,c);
+const q=(F,u0,v0,u1,v1,c)=>poly([F(u0,v0),F(u1,v0),F(u1,v1),F(u0,v1)],c);
+function dot(x,y,z,r,c){const [sx,sy]=P(x,y,z);g.fillStyle=c;g.beginPath();g.arc(sx,sy,G.tw*r,0,7);g.fill()}
+
+function tile(x,y,c){
+  const grass=(x+y)%2?'#8fd16f':'#84c766';
+  if(c.t==='~'){
+    poly([P(x,y,-.08),P(x+1,y,-.08),P(x+1,y+1,-.08),P(x,y+1,-.08)],'#4fb0e6');
+    g.strokeStyle='#bfe6fb';g.lineWidth=Math.max(1,G.tw*.025);g.lineCap='round';
+    for(const [u,v] of [[.25,.3],[.6,.65]]){const [a1,b1]=P(x+u,y+v,-.08),[a2,b2]=P(x+u+.22,y+v,-.08);g.beginPath();g.moveTo(a1,b1);g.lineTo(a2,b2);g.stroke()}
+    return;
+  }
+  poly([P(x,y,0),P(x+1,y,0),P(x+1,y+1,0),P(x,y+1,0)],grass,'rgba(0,0,0,.06)');
+  if(c.t==='#'){cube(x,y,0,.45,'#8c909a',.14);box(x+.5,y+.18,x+.82,y+.5,.45,.25,'#9fa3ac');}
+  if(c.t==='P'){
+    cube(x,y,0,.2,'#9aa1aa',0);
+    const [px,py]=P(x+.5,y+.5,.2),[tx,ty]=P(x+.5,y+.5,1.5);
+    g.strokeStyle='#4a3a2a';g.lineWidth=Math.max(2,G.tw*.04);g.beginPath();g.moveTo(px,py);g.lineTo(tx,ty);g.stroke();
+    poly([[tx,ty],[tx+G.tw*.34,ty+G.ch*.18],[tx,ty+G.ch*.38]],'#ffc23a','#b07c00');
+  }
+}
+function piece(k,x,y,z,c,isTop,old){
+  if(k==='maison'){
+    const f=cube(x,y,z,1,old?'#5b7fb8':T.maison.c,.08),win=old?'#e9dcb0':'#ffe7a0';
+    if(z===0){q(f.L,.4,0,.62,.55,'#6b4226');q(f.L,.1,.45,.28,.75,win);q(f.L,.74,.45,.9,.75,win)}
+    else{q(f.L,.15,.4,.38,.72,win);q(f.L,.62,.4,.85,.72,win)}
+    q(f.R,.15,.4,.38,.72,shade(win,-.15));q(f.R,.62,.4,.85,.72,shade(win,-.15));
+    if(isTop){
+      const a=x+.03,b=y+.03,e=x+.97,ff=y+.97,zt=z+1,ap=P(x+.5,y+.5,zt+.5),r=old?'#9a5a32':'#f0883a';
+      poly([P(a,ff,zt),P(a,b,zt),ap],shade(r,-.1));poly([P(a,b,zt),P(e,b,zt),ap],shade(r,.1));
+      poly([P(a,ff,zt),P(e,ff,zt),ap],shade(r,0),ED);poly([P(e,ff,zt),P(e,b,zt),ap],shade(r,-.3),ED);
+    }
+  }else if(k==='atelier'){
+    const f=cube(x,y,z,1,T.atelier.c,.06);
+    q(f.R,.22,0,.78,.62,'#4e2420');for(const v of [.15,.3,.45])q(f.R,.22,v,.78,v+.03,'#6e3a33');
+    q(f.L,.12,.6,.88,.8,'#ffd27a');
+    if(isTop){
+      box(x+.6,y+.16,x+.82,y+.38,z+1,.55,'#5d5f68');
+      g.fillStyle='rgba(235,240,245,.85)';
+      for(const [dz,r] of [[1.75,.07],[2.05,.1]]){const [sx,sy]=P(x+.72,y+.24,z+dz);g.beginPath();g.arc(sx+G.tw*(dz-1.6)*.15,sy,G.tw*r,0,7);g.fill()}
+    }
+  }else if(k==='route'){
+    const f=cube(x,y,0,T.route.h,c.t==='~'?'#a87547':'#9aa1aa',0);
+    g.strokeStyle=c.t==='~'?'#d9b48a':'#f4f4f4';g.lineWidth=Math.max(1.5,G.tw*.035);g.setLineDash([G.tw*.07,G.tw*.06]);
+    const at=(xx,yy)=>S.cells[yy]&&S.cells[yy][xx];let any=0;
+    for(const [dx,dy,u,v] of [[1,0,1,.5],[-1,0,0,.5],[0,1,.5,1],[0,-1,.5,0]]){const n=at(x+dx,y+dy);if(n&&(n.t==='P'||n.s[0]==='route')){any=1;const [a1,b1]=f.T(.5,.5),[a2,b2]=f.T(u,v);g.beginPath();g.moveTo(a1,b1);g.lineTo(a2,b2);g.stroke()}}
+    g.setLineDash([]);
+    if(!any){const [a1,b1]=f.T(.5,.5);g.fillStyle='#f4f4f4';g.beginPath();g.arc(a1,b1,G.tw*.04,0,7);g.fill()}
+    if(c.t==='~'){g.strokeStyle='#6d4524';g.lineWidth=1;for(const u of [.2,.4,.6,.8]){const [a1,b1]=f.T(0,u),[a2,b2]=f.T(.12,u);g.beginPath();g.moveTo(a1,b1);g.lineTo(a2,b2);g.stroke()}}
+  }else if(k==='champ'){
+    const f=cube(x,y,0,T.champ.h,'#8a5a30',.03);
+    for(let i=0;i<4;i++)q(f.T,.06,(i+.12)/4,.94,(i+.72)/4,i%2?'#f2c94c':'#e9bd3c');
+  }else if(k==='puits'){
+    const f=cube(x,y,0,T.puits.h,T.puits.c,.12);
+    poly(Array.from({length:18},(_,i)=>f.T(.5+.32*Math.cos(i/18*6.283),.5+.32*Math.sin(i/18*6.283))),'#3aa6e0','#26739c');
+  }else if(k==='parc'){
+    const h=T.parc.h;cube(x,y,0,h,'#4fae5a',.03);
+    for(const [u,v,s] of [[.3,.3,1],[.7,.42,.85],[.42,.72,.95]]){
+      const [bx,by]=P(x+u,y+v,h),[tx,ty]=P(x+u,y+v,h+.32*s);
+      g.strokeStyle='#6b4226';g.lineWidth=Math.max(2,G.tw*.04);g.beginPath();g.moveTo(bx,by);g.lineTo(tx,ty);g.stroke();
+      dot(x+u,y+v,h+.42*s,.13*s,'#2e7d3a');dot(x+u-.04,y+v-.04,h+.5*s,.07*s,'#4caf50');
+    }
+  }
+}
+const colTop=c=>c.s.reduce((z,k)=>z+T[k].h,0);
+function drawCell(x,y,c,ghost){
+  tile(x,y,c);
+  let z=0;
+  c.s.forEach((k,i)=>{piece(k,x,y,z,c,i===c.s.length-1&&!(ghost&&ghost.add&&T[ghost.k].cube),i<c.f);z+=T[k].h});
+  if(ghost){
+    if(ghost.add){g.globalAlpha=.55;piece(ghost.k,x,y,z,c,true);g.globalAlpha=1;}
+    else if(ghost.del){const k=c.s[c.s.length-1],z0=z-T[k].h;g.lineWidth=3;poly([P(x,y,z),P(x+1,y,z),P(x+1,y,z0),P(x+1,y+1,z0),P(x,y+1,z0),P(x,y+1,z)],'rgba(230,60,40,.3)','#e63c28')}
+    else{g.lineWidth=3;poly([P(x,y,0),P(x+1,y,0),P(x+1,y+1,0),P(x,y+1,0)],'rgba(230,60,40,.25)','#e63c28')}
+  }
+}
+function bubble(sx,sy,txt,bg,fg){
+  const fs=Math.max(12,G.tw*.2);g.font=`800 ${fs}px Nunito,system-ui,sans-serif`;
+  const w=g.measureText(txt).width+fs*.8,h=fs*1.35;
+  g.fillStyle=bg;g.beginPath();g.roundRect(sx-w/2,sy-h/2,w,h,h/2);g.fill();
+  g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=2;g.stroke();
+  g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.fillText(txt,sx,sy+1);
+}
+function draw(){
+  if(!S)return;
+  g.setTransform(G.d,0,0,G.d,0,0);g.clearRect(0,0,G.w,G.h);
+  const C=S.cells,H=C.length,W=C[0].length,dep=-.75;
+  poly([P(0,H,0),P(W,H,0),P(W,H,dep),P(0,H,dep)],'#9a6a3e');
+  poly([P(W,H,0),P(W,0,0),P(W,0,dep),P(W,H,dep)],'#77502e');
+  poly([P(0,H,0),P(W,H,0),P(W,H,-.12),P(0,H,-.12)],'#6fb153');
+  poly([P(W,H,0),P(W,0,0),P(W,0,-.12),P(W,H,-.12)],'#5c9a44');
+  let gh=null;
+  if(hover&&!S.fin){const c=C[hover[1]][hover[0]],w=why(c,sel);gh=w?{bad:1}:sel==='gomme'?{del:1}:{add:1,k:sel};}
+  for(let s=0;s<=W+H-2;s++)for(let x=0;x<W;x++){const y=s-x;if(y<0||y>=H)continue;drawCell(x,y,C[y][x],hover&&hover[0]===x&&hover[1]===y?gh:null)}
+  const r=calc();
+  C.forEach((row,y)=>row.forEach((c,x)=>{
+    const i=r.info.get(c);if(!i||i.route)return;
+    const [sx,sy]=P(x+.5,y+.5,colTop(c)+(T[c.s[c.s.length-1]].cube?.85:.35));
+    if(i.food!=null)i.idle?bubble(sx,sy,'0','#8a8f98','#fff'):bubble(sx,sy,'+'+i.food,'#e2a90f','#2b1d00');
+    else if(!i.served)bubble(sx,sy,'!','#d63b2b','#fff');
+    else{
+      const parts=[];if(i.m)parts.push([String(i.hab),i.bruit?'#7a5bd6':i.park?'#2e8b45':'#2f6fd6']);if(i.a)parts.push([String(i.out),'#b33a2c']);
+      const sp=G.tw*.32;parts.forEach(([t,bg],j)=>bubble(sx+(j-(parts.length-1)/2)*sp,sy,t,bg,'#fff'));
+    }
+  }));
+}
+
+/* ---------- souris ---------- */
+function pip([px,py],pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [xi,yi]=pts[i],[xj,yj]=pts[j];if((yi>py)!==(yj>py)&&px<(xj-xi)*(py-yi)/(yj-yi)+xi)ins=!ins}return ins}
+function pick(e){
+  const b=cv.getBoundingClientRect(),pt=[e.clientX-b.left,e.clientY-b.top],C=S.cells,H=C.length,W=C[0].length;
+  for(let s=W+H-2;s>=0;s--)for(let x=0;x<W;x++){const y=s-x;if(y<0||y>=H)continue;const z=colTop(C[y][x]);
+    if(pip(pt,[P(x,y,z),P(x+1,y,z),P(x+1,y,0),P(x+1,y+1,0),P(x,y+1,0),P(x,y+1,z)]))return [x,y]}
+  return null;
+}
+cv.addEventListener('pointermove',e=>{const h=pick(e);if(String(h)!==String(hover)){hover=h;draw();info()}});
+cv.addEventListener('pointerleave',()=>{hover=null;draw();info()});
+cv.addEventListener('click',e=>{const h=pick(e);if(!h)return;hover=h;act(S.cells[h[1]][h[0]])});
+
+/* ---------- interface ---------- */
+function info(){
+  const el=$('info');
+  if(!hover){el.textContent=S.fin?'':"Choisis un cube, puis clique sur une case. Les pastilles montrent ce que produit chaque bâtiment.";return}
+  const c=S.cells[hover[1]][hover[0]],r=calc(),i=r.info.get(c),w=why(c,sel);
+  let t='';
+  if(c.t==='P')t="La porte du village : les routes doivent partir d'ici.";
+  else if(c.t==='#')t="Un rocher.";
+  else if(!c.s.length)t=c.t==='~'?"De l'eau. Les champs qui la touchent nourrissent 5 habitants.":"Une case vide.";
+  else if(c.s[0]==='puits')t="Un puits : il arrose les champs qui le touchent.";
+  else if(c.s[0]==='parc')t="Un parc : les maisons qui le touchent gagnent 1 habitant et n'entendent plus le bruit.";
+  else if(i.route)t=(c.t==='~'?'Un pont':'Une route')+(i.con?' reliée à la porte.':" qui n'est pas reliée à la porte : elle ne sert à rien.");
+  else if(i.food!=null)t=i.idle?"Champ sans fermier : il faut 2 habitants logés pour cultiver chaque champ.":"Champ"+(i.w?" arrosé : ":" : ")+i.food+" de nourriture.";
+  else{
+    const p=[];if(i.m)p.push(i.m===3?'un immeuble de 3 maisons':plural(i.m,'maison'));if(i.a)p.push(plural(i.a,'atelier'));
+    t=p.join(' et ')+(c.f?' (déjà là)':'')+' : ';
+    if(!i.served)t+="pas relié à une route, donc rien ne marche !";
+    else{const q2=[];if(i.m)q2.push(plural(i.hab,'habitant'));if(i.a)q2.push(plural(i.out,'outil'));t+=q2.join(', ')+(i.bruit?' (le bruit d\u2019un atelier enlève des habitants)':i.park?' (avec le bonus du parc)':'')+'.'}
+  }
+  if(!S.fin&&sel!=='gomme'&&w&&c.t!=='#'&&c.t!=='P')t+=' '+w;
+  el.textContent=t;
+}
+function ui(){
+  const lv=lvl(),r=calc(),tour=S.mode==='tour',arr=arrOn(),b=lv.but;
+  $('lvls').innerHTML=LV.map((l,i)=>{const s=best[i+'-'+S.mode]||0;return `<button data-l="${i}" title="${l.nom}" class="${S.li===i?'on':''}">${i+1}<small class="stars">${'★'.repeat(s)}${'☆'.repeat(3-s)}</small></button>`}).join('')+`<button data-l="-1" class="${S.li<0?'on':''}" style="font-size:16px">Bac à sable<small>libre</small></button>`;
+  $('m-tout').className=tour?'':'on';$('m-tour').className=tour?'on':'';
+  $('intro').innerHTML=`<h3>${S.li<0?'':'Niveau '+(S.li+1)+' · '}${lv.nom}</h3><p>${lv.intro}</p>`;
+  const keys=ORDER.filter(k=>k in lv.inv);
+  $('pal').innerHTML=keys.map(k=>`<button data-k="${k}" class="${sel===k?'on':''}" ${S.inv[k]>0?'':'disabled'}><span class="sw" style="background:${T[k].c}"></span>${T[k].nom}<b>${sand()?'∞':'×'+S.inv[k]}</b></button>`).join('')
+    +(tour?'':`<button data-k="gomme" class="${sel==='gomme'?'on':''}"><span class="sw" style="background:repeating-linear-gradient(45deg,#e63c28 0 4px,#fff 4px 8px)"></span>Enlever</button>`);
+  $('stats').innerHTML=(arr?`<div style="background:#2f6fd6"><strong>${r.loges}/${S.A}</strong><span>logés / arrivés</span></div>`:`<div style="background:#2f6fd6"><strong>${r.hab}</strong><span>habitants</span></div>`)
+    +`<div style="background:#c98f00"><strong>${r.food}</strong><span>nourriture</span></div><div style="background:#b33a2c"><strong>${r.outs}</strong><span>outils</span></div>`;
+  if(b){
+    const ok=goalOK(r),d=lv.defis,o=[];
+    if(arr){
+      o.push([S.A>=b.hab,`Accueillir ${b.hab} habitants`,`${S.A}/${b.hab} arrivés`]);
+      o.push([r.hab>=S.A,'Chacun a une maison',`${r.hab} places`]);
+      o.push([r.food>=S.A,'Tout le monde mange',`${r.food} pour ${S.A}`]);
+    }else{
+      o.push([r.hab>=b.hab,`Loger ${b.hab} habitants`,`${r.hab}/${b.hab}`]);
+      o.push([r.food>=r.hab,'Tout le monde mange',`${r.food} pour ${r.hab}`]);
+    }
+    if(b.outils)o.push([r.outs>=b.outils,`${b.outils} outils par tour`,`${r.outs}/${b.outils}`]);
+    o.push([ok&&S.poses<=d[0]?1:S.poses>d[0]?0:null,`★★ : au plus ${d[0]} cubes posés`,`${S.poses} posés`]);
+    o.push([ok&&S.poses<=d[1]?1:S.poses>d[1]?0:null,`★★★ : au plus ${d[1]} cubes posés`,'']);
+    $('obj').innerHTML=o.map(([v,t,n])=>`<li class="${v===null?'':v?'ok':'no'}"><i>${v===null?'·':v?'✓':'✗'}</i>${t}<em>${n}</em></li>`).join('');
+  }else $('obj').innerHTML=`<li><i>·</i>Pas d'objectif : ${plural(S.poses,'cube')} posé${S.poses>1?'s':''}.</li>`;
+  $('acts').innerHTML=(!tour&&b?`<button class="big" id="b-val" ${S.fin?'disabled':''}>Valider</button>`:'')+(tour?`<button class="big" id="b-pass" ${S.fin?'disabled':''}>Passer le tour</button>`:'')+`<button id="b-undo" ${hist.length?'':'disabled'}>Annuler</button><button id="b-reset">Recommencer</button>`;
+  const tp=$('turn');tp.hidden=!tour;
+  if(tour){
+    const net=r.food-r.eat,pa=lv.arr||ARR;
+    let h=`<h3>Tour ${Math.min(S.tour,lv.tours||S.tour)}${lv.tours?' / '+lv.tours:''}</h3>
+      <div class="tog"><label><input type="checkbox" id="r-arr" ${S.rules.arr?'checked':''}>Arrivants</label><label><input type="checkbox" id="r-ferm" ${S.rules.ferm?'checked':''}>Fermiers</label></div>
+      <p>Réserve de nourriture : <strong>${S.stock}</strong> · Outils en stock : <strong>${S.outs}</strong></p>`;
+    if(arr){
+      h+=`<p>Patience des arrivants : <span class="hearts">${'♥'.repeat(Math.max(0,S.hearts))}${'♡'.repeat(3-Math.max(0,S.hearts))}</span></p>`;
+      if(!b||S.A<b.hab){let t=S.tour;while(t%pa.every)t++;h+=`<p>Prochains arrivants : +${pa.k} à la fin du tour ${t}</p>`}
+      if(S.A>r.hab)h+=`<p style="color:var(--bad);font-weight:800">${plural(S.A-r.hab,'arrivant')} sans maison !</p>`;
+    }
+    if(S.rules.ferm&&r.fields)h+=`<p>Fermiers : ${r.loges} habitants logés → ${Math.min(r.fields,Math.floor(r.loges/2))} champ${r.fields>1?'s':''} sur ${r.fields} cultivé${r.fields>1?'s':''}</p>`;
+    h+=`<p style="color:${S.stock+net<0?'var(--bad)':'var(--soft)'}">À la fin du tour : +${r.food} récoltés, −${r.eat} mangés → réserve ${S.stock+net}${S.stock+net<0?' : famine !':''}</p>`;
+    if('atelier' in lv.inv)h+=`<p style="margin-top:8px"><strong>Échanger 3 outils contre :</strong></p><div class="row">${keys.map(k=>`<button data-buy="${k}" ${S.outs>=3&&!S.fin?'':'disabled'}>+1 ${T[k].nom}</button>`).join('')}</div>`;
+    tp.innerHTML=h;
+  }
+  $('msg').textContent=S.msg||'';
+  const dl=$('dlg');
+  if(S.fin){
+    dl.hidden=false;
+    dl.innerHTML=S.fin==='win'
+      ?`<div><h2>Niveau réussi !</h2><div class="stars">${'★'.repeat(S.stars)}${'☆'.repeat(3-S.stars)}</div><p>${plural(S.poses,'cube')} posé${S.poses>1?'s':''}${tour?' en '+plural(S.tour-1,'tour'):''}. ${S.stars<3?'Moins de cubes = plus d\u2019étoiles.':'Parfait !'}</p><div class="row">${S.li<LV.length-1?'<button class="big" id="d-next">Niveau suivant</button>':''}<button id="d-undo">Améliorer</button><button id="d-reset">Rejouer</button></div></div>`
+      :`<div><h2>Perdu…</h2><p>${S.why}</p><div class="row"><button class="big" id="d-undo">Annuler le dernier tour</button><button id="d-reset">Recommencer</button></div></div>`;
+  }else dl.hidden=true;
+  draw();info();
+  if(!window.claude?.hot)store('cubopolis-partie',{S,hist:hist.slice(-80),sel});
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.l!=null)load(+t.dataset.l,S.mode);
+  else if(t.dataset.m)load(S.li,t.dataset.m);
+  else if(t.dataset.k){sel=t.dataset.k;S.msg='';ui();}
+  else if(t.dataset.buy){snap();S.outs-=3;S.inv[t.dataset.buy]++;ui();}
+  else if(t.id==='b-val')valider();
+  else if(t.id==='b-pass'){snap();S.msg='';endTurn();ui();}
+  else if(t.id==='b-undo'||t.id==='d-undo')undo();
+  else if(t.id==='b-reset'||t.id==='d-reset')load(S.li,S.mode);
+  else if(t.id==='d-next')load(S.li+1,S.mode);
+});
+document.addEventListener('change',e=>{
+  const id=e.target.id;
+  if(id==='r-arr'||id==='r-ferm'){RULES[id==='r-arr'?'arr':'ferm']=e.target.checked;store('cubopolis-rules',RULES);load(S.li,S.mode);}
+});
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='z'){e.preventDefault();undo()}});
+$('rcards').innerHTML=ORDER.map(k=>`<article><h3><span class="sw" style="background:${T[k].c}"></span>${T[k].nom}</h3><p>${T[k].txt}</p></article>`).join('')
+  +`<article><h3><span class="sw" style="background:#7a5bd6"></span>Les pastilles</h3><p>Bleu : habitants logés. Vert : bonus du parc. Violet : gênés par le bruit. Jaune : nourriture (gris : champ sans fermier). Rouge : outils. « ! » : pas relié à la route.</p></article>`;
+
+const ro=new ResizeObserver(()=>layout());ro.observe($('wrap'));
+document.fonts&&document.fonts.ready.then(()=>draw());
+function start(d){
+  if(d&&d.S&&d.S.rules){S=d.S;hist=d.hist||[];sel=d.sel||'maison';layout();ui()}
+  else load(0,'tout');
+}
+window.claude?.hot?.snapshot(()=>({S,hist,sel}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??(()=>{try{return JSON.parse(localStorage.getItem('cubopolis-partie')||'{}')}catch(e){return {}}})());
+}
+</script>
+</body>
+</html>
