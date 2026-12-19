@@ -33,6 +33,7 @@ h3{font:800 20px/1.2 'Baloo 2',system-ui,sans-serif;margin:0}
 @media(max-width:860px){.game{grid-template-columns:minmax(0,1fr)}}
 #intro h3{margin-bottom:2px}#intro p{margin:0;max-width:70ch}
 .wrap{position:relative;margin-top:8px}
+#rot{position:absolute;top:4px;right:4px;z-index:1;min-height:40px;padding:4px 12px}
 canvas{display:block;width:100%;touch-action:manipulation}
 #info{min-height:3em;margin:6px 0 0;font-weight:700}
 #msg{font-weight:800;color:var(--bad);margin:4px 0 0;min-height:1.5em}
@@ -92,6 +93,7 @@ ul.obj em{margin-left:auto;font-style:normal;color:var(--soft);white-space:nowra
     <div id="intro"></div>
     <div class="wrap" id="wrap">
       <canvas id="cv" aria-label="Plateau de jeu"></canvas>
+      <button id="rot" title="Tourner la vue (touche R)"><span aria-hidden="true" style="font-size:20px;line-height:1;vertical-align:-2px">↻</span> Tourner</button>
       <div id="dlg" hidden></div>
     </div>
     <p id="info"></p>
@@ -285,9 +287,17 @@ function undo(){if(!hist.length)return;S=JSON.parse(hist.pop());S.msg='';layout(
 /* ---------- dessin ---------- */
 const cv=$('cv'),g=cv.getContext('2d');
 let G={tw:60,ch:33,ox:0,oy:0,d:1,w:600,h:400};
+/* vue tournée : (u,v) = case à l'écran, toL(u,v) = case du niveau */
+let ROT=0,V=null;
+function view(){
+  const C=S.cells,H=C.length,W=C[0].length,odd=ROT%2,VW=odd?H:W,VH=odd?W:H;
+  const toL=(u,v)=>ROT===0?[u,v]:ROT===1?[v,H-1-u]:ROT===2?[W-1-u,H-1-v]:[W-1-v,u];
+  const VC=Array.from({length:VH},(_,v)=>Array.from({length:VW},(_,u)=>{const [x,y]=toL(u,v);return C[y][x]}));
+  return V={VC,W:VW,H:VH,toL};
+}
 function layout(){
   if(!S)return;
-  const w=$('wrap').clientWidth||600,H=S.cells.length,W=S.cells[0].length;
+  const w=$('wrap').clientWidth||600,{W,H}=view();
   const tw=Math.min(110,(w-20)/((W+H)/2)),ch=tw*.56;
   const oy=ch*(lvl().hmax+1.4)+12,h=oy+(W+H)*tw/4+ch*.8+tw*.15+10,d=window.devicePixelRatio||1;
   cv.style.height=h+'px';cv.width=Math.round(w*d);cv.height=Math.round(h*d);
@@ -349,7 +359,7 @@ function piece(k,x,y,z,c,isTop,old){
   }else if(k==='route'){
     const f=cube(x,y,0,T.route.h,c.t==='~'?'#a87547':'#9aa1aa',0);
     g.strokeStyle=c.t==='~'?'#d9b48a':'#f4f4f4';g.lineWidth=Math.max(1.5,G.tw*.035);g.setLineDash([G.tw*.07,G.tw*.06]);
-    const at=(xx,yy)=>S.cells[yy]&&S.cells[yy][xx];let any=0;
+    const at=(xx,yy)=>V.VC[yy]&&V.VC[yy][xx];let any=0;
     for(const [dx,dy,u,v] of [[1,0,1,.5],[-1,0,0,.5],[0,1,.5,1],[0,-1,.5,0]]){const n=at(x+dx,y+dy);if(n&&(n.t==='P'||n.s[0]==='route')){any=1;const [a1,b1]=f.T(.5,.5),[a2,b2]=f.T(u,v);g.beginPath();g.moveTo(a1,b1);g.lineTo(a2,b2);g.stroke()}}
     g.setLineDash([]);
     if(!any){const [a1,b1]=f.T(.5,.5);g.fillStyle='#f4f4f4';g.beginPath();g.arc(a1,b1,G.tw*.04,0,7);g.fill()}
@@ -390,14 +400,14 @@ function bubble(sx,sy,txt,bg,fg){
 function draw(){
   if(!S)return;
   g.setTransform(G.d,0,0,G.d,0,0);g.clearRect(0,0,G.w,G.h);
-  const C=S.cells,H=C.length,W=C[0].length,dep=-.75;
+  const {VC:C,W,H,toL}=view(),dep=-.75;
   poly([P(0,H,0),P(W,H,0),P(W,H,dep),P(0,H,dep)],'#9a6a3e');
   poly([P(W,H,0),P(W,0,0),P(W,0,dep),P(W,H,dep)],'#77502e');
   poly([P(0,H,0),P(W,H,0),P(W,H,-.12),P(0,H,-.12)],'#6fb153');
   poly([P(W,H,0),P(W,0,0),P(W,0,-.12),P(W,H,-.12)],'#5c9a44');
   let gh=null;
-  if(hover&&!S.fin){const c=C[hover[1]][hover[0]],w=why(c,sel);gh=w?{bad:1}:sel==='gomme'?{del:1}:{add:1,k:sel};}
-  for(let s=0;s<=W+H-2;s++)for(let x=0;x<W;x++){const y=s-x;if(y<0||y>=H)continue;drawCell(x,y,C[y][x],hover&&hover[0]===x&&hover[1]===y?gh:null)}
+  if(hover&&!S.fin){const c=S.cells[hover[1]][hover[0]],w=why(c,sel);gh=w?{bad:1}:sel==='gomme'?{del:1}:{add:1,k:sel};}
+  for(let s=0;s<=W+H-2;s++)for(let x=0;x<W;x++){const y=s-x;if(y<0||y>=H)continue;const [lx,ly]=toL(x,y);drawCell(x,y,C[y][x],hover&&hover[0]===lx&&hover[1]===ly?gh:null)}
   const r=calc();
   C.forEach((row,y)=>row.forEach((c,x)=>{
     const i=r.info.get(c);if(!i||i.route)return;
@@ -414,9 +424,9 @@ function draw(){
 /* ---------- souris ---------- */
 function pip([px,py],pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [xi,yi]=pts[i],[xj,yj]=pts[j];if((yi>py)!==(yj>py)&&px<(xj-xi)*(py-yi)/(yj-yi)+xi)ins=!ins}return ins}
 function pick(e){
-  const b=cv.getBoundingClientRect(),pt=[e.clientX-b.left,e.clientY-b.top],C=S.cells,H=C.length,W=C[0].length;
+  const b=cv.getBoundingClientRect(),pt=[e.clientX-b.left,e.clientY-b.top],{VC:C,W,H,toL}=view();
   for(let s=W+H-2;s>=0;s--)for(let x=0;x<W;x++){const y=s-x;if(y<0||y>=H)continue;const z=colTop(C[y][x]);
-    if(pip(pt,[P(x,y,z),P(x+1,y,z),P(x+1,y,0),P(x+1,y+1,0),P(x,y+1,0),P(x,y+1,z)]))return [x,y]}
+    if(pip(pt,[P(x,y,z),P(x+1,y,z),P(x+1,y,0),P(x+1,y+1,0),P(x,y+1,0),P(x,y+1,z)]))return toL(x,y)}
   return null;
 }
 cv.addEventListener('pointermove',e=>{const h=pick(e);if(String(h)!==String(hover)){hover=h;draw();info()}});
@@ -426,7 +436,7 @@ cv.addEventListener('click',e=>{const h=pick(e);if(!h)return;hover=h;act(S.cells
 /* ---------- interface ---------- */
 function info(){
   const el=$('info');
-  if(!hover){el.textContent=S.fin?'':"Choisis un cube, puis clique sur une case. Les pastilles montrent ce que produit chaque bâtiment.";return}
+  if(!hover){el.textContent=S.fin?'':"Choisis un cube, puis clique sur une case. Les pastilles montrent ce que produit chaque bâtiment. Une case cachée derrière une maison ? Tourne la vue (bouton ↻ Tourner ou touche R).";return}
   const c=S.cells[hover[1]][hover[0]],r=calc(),i=r.info.get(c),w=why(c,sel);
   let t='';
   if(c.t==='P')t="La porte du village : les routes doivent partir d'ici.";
@@ -514,7 +524,10 @@ document.addEventListener('change',e=>{
   const id=e.target.id;
   if(id==='r-arr'||id==='r-ferm'){RULES[id==='r-arr'?'arr':'ferm']=e.target.checked;store('cubopolis-rules',RULES);load(S.li,S.mode);}
 });
-document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='z'){e.preventDefault();undo()}});
+function turn(){ROT=(ROT+1)%4;hover=null;layout();info()}
+$('rot').addEventListener('click',turn);
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='z'){e.preventDefault();undo()}
+  else if((e.key==='r'||e.key==='R')&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!/INPUT|TEXTAREA/.test(e.target.tagName)){turn()}});
 $('rcards').innerHTML=ORDER.map(k=>`<article><h3><span class="sw" style="background:${T[k].c}"></span>${T[k].nom}</h3><p>${T[k].txt}</p></article>`).join('')
   +`<article><h3><span class="sw" style="background:#7a5bd6"></span>Les pastilles</h3><p>Bleu : habitants logés. Vert : bonus du parc. Violet : gênés par le bruit. Jaune : nourriture (gris : champ sans fermier). Rouge : outils. « ! » : pas relié à la route.</p></article>`;
 
